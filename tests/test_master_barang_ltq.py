@@ -13,13 +13,13 @@ from master_barang_ltq import (
 
 
 class TestMasterBarangLtq(unittest.TestCase):
-    def test_master_50_barang_tanpa_duplikat(self):
-        assert len(MASTER_BARANG_LTQ) == 50
-        assert len({normalize(kode) for _, kode, _, _, _ in MASTER_BARANG_LTQ}) == 50
-        assert len({normalize(nama) for _, _, nama, _, _ in MASTER_BARANG_LTQ}) == 50
+    def test_master_51_barang_tanpa_duplikat(self):
+        assert len(MASTER_BARANG_LTQ) == 51
+        assert len({normalize(kode) for _, kode, _, _, _ in MASTER_BARANG_LTQ}) == 51
+        assert len({normalize(nama) for _, _, nama, _, _ in MASTER_BARANG_LTQ}) == 51
         kategori = [k for k, _, _, _, _ in MASTER_BARANG_LTQ]
         assert kategori.count("Pustaka Ekraf") == 29
-        assert kategori.count("Pustaka Ustadz") == 21
+        assert kategori.count("Pustaka Ustadz") == 22  # 21 dari daftar + RISALAH MODEL BARU
 
 
     def test_kode_dan_satuan_persis_master(self):
@@ -31,6 +31,8 @@ class TestMasterBarangLtq(unittest.TestCase):
         assert master_item("Kartu Infak")[1] == "100101"
         assert get_unit("MEJA LEKAR", "MEJA LEKAR") == "bh"
         assert master_item("RISALAH")[4] == 38000
+        assert master_item("RISALAH MODEL BARU") == (
+            "Pustaka Ustadz", "RISALAH MODEL BARU", "RISALAH MODEL BARU", "pcs", 42000)
 
 
     def test_alias_lama_jadi_nama_resmi_master(self):
@@ -38,8 +40,9 @@ class TestMasterBarangLtq(unittest.TestCase):
         assert canonical_accurate_name("BUKU PINTAR TAUD") == "Buku Pintar Prestasi Taud"
         assert canonical_accurate_name("BUKU HIJAIYAH") == "BUKU MENULIS HIJAIYYAH"
         assert canonical_accurate_name("juz amma 30") == "Juz amma 30"
-        # Belum ada di master daftar barang -> tidak boleh masuk template.
-        assert canonical_accurate_name("RISALAH MODEL BARU") is None
+        assert canonical_accurate_name("RISALAH MODEL BARU") == "RISALAH MODEL BARU"
+        # Tidak ada di master -> tidak boleh masuk template.
+        assert canonical_accurate_name("BARANG TIDAK ADA") is None
 
 
     def test_tebakan_mapping(self):
@@ -47,7 +50,8 @@ class TestMasterBarangLtq(unittest.TestCase):
             "BUKU MENULIS JUZ 30", "tabel")
         assert guess_accurate_name("BUKU MENULIS HIJAIYYAH", None) == (
             "BUKU MENULIS HIJAIYYAH", "master")
-        assert guess_accurate_name("RISALAH MODEL BARU", None) == (None, None)
+        assert guess_accurate_name("RISALAH MODEL BARU", None) == (
+            "RISALAH MODEL BARU", "master")
 
 
     def test_semua_target_tabel_konversi_ada_di_master(self):

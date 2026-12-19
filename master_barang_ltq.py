@@ -16,7 +16,9 @@ def normalize(s: str) -> str:
 # ---------------------------------------------------------------------------
 # Master barang LTQ: diseragamkan dengan daftar barang & jasa Accurate
 # "Pustaka EKRAF dan USTADZ" per 19 Des 2026 yang diberikan Nenden
-# (50 barang: 29 Pustaka Ekraf + 21 Pustaka Ustadz). Nama Barang, Kode
+# (50 barang: 29 Pustaka Ekraf + 21 Pustaka Ustadz), ditambah
+# RISALAH MODEL BARU atas permintaan Nenden 19 Des 2026 (belum ada di
+# daftar itu). Nama Barang, Kode
 # Barang, Nama Satuan, dan harga jual default di bawah ini persis seperti
 # di daftar itu; jumlah stok (Kts) sengaja TIDAK ikut disimpan.
 # Inilah satu-satunya sumber nama/kode/satuan untuk menu LTQ: pilihan
@@ -25,6 +27,11 @@ def normalize(s: str) -> str:
 MASTER_BARANG_LTQ = [
     ('Pustaka Ustadz', 'MUTABAAH DEWASA', 'MUTABAAH DEWASA', 'pcs', 8000),
     ('Pustaka Ustadz', 'RISALAH', 'RISALAH', 'pcs', 38000),
+    # Ditambahkan 19 Des 2026: muncul di laporan LTQ (Rp42.000/pcs)
+    # tetapi belum ada di daftar master Accurate yang dikirim.
+    # Harga di template tetap mengikuti laporan yang di-upload
+    # (Subtotal/Qty), bukan harga default ini.
+    ('Pustaka Ustadz', 'RISALAH MODEL BARU', 'RISALAH MODEL BARU', 'pcs', 42000),
     ('Pustaka Ustadz', 'JUZ AMMA (28-30)', 'JUZ AMMA (28-30)', 'pcs', 26000),
     ('Pustaka Ekraf', '100094', 'Buku Ayat Ghorib', 'PCS', 18000),
     ('Pustaka Ustadz', 'RAPOT DEWASA', 'RAPOT DEWASA', 'pcs', 8000),

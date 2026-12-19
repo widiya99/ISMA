@@ -452,7 +452,7 @@ with st.expander("Lihat master barang LTQ (nama, kode & satuan Accurate)"):
     st.dataframe(unit_preview_df, use_container_width=True, hide_index=True)
     st.caption(
         "Diseragamkan dengan daftar barang & jasa Pustaka EKRAF dan USTADZ "
-        "per 19 Des 2026 (50 barang). Nama, kode, dan satuan di template "
+        "per 19 Des 2026 (50 barang) + RISALAH MODEL BARU. Nama, kode, dan satuan di template "
         "semuanya diambil dari master ini."
     )
 
@@ -638,7 +638,7 @@ if uploaded is not None:
                 "master daftar barang Pustaka EKRAF/USTADZ"
             )
 
-    # opsi selectbox: semua Nama Barang di master (50 barang), supaya
+    # opsi selectbox: semua Nama Barang di master, supaya
     # pilihan manual pun selalu nama resmi Accurate.
     accurate_options = sorted(
         (nama for _, _, nama, _, _ in MASTER_BARANG_LTQ), key=str.casefold
