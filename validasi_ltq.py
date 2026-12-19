@@ -37,14 +37,42 @@ from master_barang_ltq import (
 KODE_ALIAS = {"100256": "BUKU HIJAIYAH"}
 
 
-def load_conversion_tables(ltq_menu_path=None):
-    """Ambil CONVERSION_TABLES dari ltq_menu.py tanpa menjalankan UI-nya."""
+def _literal_dari_ltq_menu(nama, ltq_menu_path=None):
     path = Path(ltq_menu_path or Path(__file__).with_name("ltq_menu.py"))
     tree = ast.parse(path.read_text(encoding="utf-8"))
     for node in tree.body:
-        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "CONVERSION_TABLES":
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == nama:
             return ast.literal_eval(node.value)
-    return {}
+    return None
+
+
+def load_conversion_tables(ltq_menu_path=None):
+    """Ambil CONVERSION_TABLES dari ltq_menu.py tanpa menjalankan UI-nya."""
+    return _literal_dari_ltq_menu("CONVERSION_TABLES", ltq_menu_path) or {}
+
+
+def load_customers(ltq_menu_path=None):
+    """Daftar pelanggan LTQ (id, nama, area) dari ltq_menu.py."""
+    return _literal_dari_ltq_menu("CUSTOMERS", ltq_menu_path) or []
+
+
+def nama_pelanggan(area):
+    return f"Buku Pustaka di LTQ {area}"
+
+
+def _pelanggan_resmi(nilai, area_default, customers=None):
+    """Samakan nama/id pelanggan Accurate ke 'Buku Pustaka di LTQ <cabang>'."""
+    customers = customers if customers is not None else load_customers()
+    teks = str(nilai or "").strip()
+    if teks:
+        for c in customers:
+            if teks == c["id"] or normalize(teks) == normalize(c["nama"]):
+                return c["nama"]
+        for c in customers:
+            if normalize(c["area"]) in normalize(teks):
+                return c["nama"]
+        return teks
+    return nama_pelanggan(area_default)
 
 
 def parse_angka(value):
@@ -102,6 +130,7 @@ def normalisasi_pdf(df_pdf, area, conversion_tables=None):
         nilai = parse_angka(r.get("Subtotal"))
         rows.append({
             "Tanggal": pd.to_datetime(r.get("Tanggal"), errors="coerce", dayfirst=True),
+            "Pelanggan": nama_pelanggan(area),
             "Kunci": kunci, "Barang": nama, "Kode": kode,
             "Qty": qty, "Nilai": nilai,
             "NamaAsli": str(r.get("Nama Item") or "").strip(),
@@ -117,6 +146,7 @@ _KOLOM = {
     "qty": ["ITEM QUANTITY", "KUANTITAS", "QTY", "JUMLAH", "QUANTITY"],
     "harga": ["ITEM UNITPRICE", "HARGA SATUAN", "HARGA", "UNITPRICE", "UNIT PRICE"],
     "nilai": ["TOTAL HARGA", "SUBTOTAL", "JUMLAH HARGA", "TOTAL", "NILAI", "AMOUNT"],
+    "pelanggan": ["NAMA PELANGGAN", "PELANGGAN", "CUSTOMER NO", "CUSTOMER", "ID PELANGGAN"],
 }
 
 
@@ -202,6 +232,7 @@ def normalisasi_accurate(file_bytes, nama_file, area, conversion_tables=None):
             "Kunci": kunci, "Barang": nama_resmi, "Kode": kode_resmi,
             "Qty": qty, "Nilai": nilai,
             "NamaAsli": str(nama or kode or "").strip(),
+            "Pelanggan": _pelanggan_resmi(ambil("pelanggan"), area),
             "Nomor": str(ambil("nomor") or "").strip(),
         })
     if not rows:
@@ -252,6 +283,12 @@ def bandingkan(pdf, acc):
     per_barang = _gabung(pdf, acc, ["Kode", "Barang"], ["Kode", "Barang"])
     per_barang = per_barang.sort_values(["Status", "Barang"]).reset_index(drop=True)
 
+    for df in (pdf, acc):
+        if "Pelanggan" not in df.columns:
+            df["Pelanggan"] = ""
+    per_pelanggan = _gabung(pdf, acc, ["Pelanggan"], ["Pelanggan"])
+    per_pelanggan = per_pelanggan.sort_values("Pelanggan").reset_index(drop=True)
+
     if pdf["Tanggal"].notna().any() and acc["Tanggal"].notna().any():
         pdf_t = pdf.assign(Tanggal=pdf["Tanggal"].dt.normalize())
         acc_t = acc.assign(Tanggal=acc["Tanggal"].dt.normalize())
@@ -266,4 +303,5 @@ def bandingkan(pdf, acc):
         detail = per_barang[per_barang["Status"] != "Cocok"].reset_index(drop=True)
 
     return {"ringkasan": ringkasan, "per_tanggal": per_tanggal,
-            "per_barang": per_barang, "detail_selisih": detail}
+            "per_barang": per_barang, "per_pelanggan": per_pelanggan,
+            "detail_selisih": detail}

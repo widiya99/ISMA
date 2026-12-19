@@ -25,12 +25,15 @@ def render_validasi_ltq_menu():
     )
 
     tables = load_conversion_tables()
-    area = st.selectbox("Cabang LTQ", list(tables.keys()))
+    area = st.selectbox(
+        "Cabang LTQ (untuk PDF yang nama filenya tidak menyebut cabang)",
+        list(tables.keys()))
 
     col1, col2 = st.columns(2)
     with col1:
-        pdf_file = st.file_uploader(
-            "1. Laporan PDF fasilitas belajar", type=["pdf"], key="validasi_pdf")
+        pdf_files = st.file_uploader(
+            "1. Laporan PDF fasilitas belajar (boleh beberapa cabang sekaligus)",
+            type=["pdf"], key="validasi_pdf", accept_multiple_files=True)
     with col2:
         acc_file = st.file_uploader(
             "2. Ekspor faktur penjualan Accurate (.xlsx / .csv)",
@@ -40,21 +43,28 @@ def render_validasi_ltq_menu():
                  "konversi menu LTQ juga bisa dipakai untuk cek sebelum import.",
         )
 
-    if not pdf_file or not acc_file:
-        st.info("Upload kedua file untuk memulai validasi.")
+    if not pdf_files or not acc_file:
+        st.info("Upload file PDF dan file Accurate untuk memulai validasi.")
         return
 
-    try:
-        df_pdf_raw, meta = parse_laporan_ltq_pdf(pdf_file)
-    except ValueError as e:
-        st.error(str(e))
-        return
+    bagian_pdf = []
+    for pdf_file in pdf_files:
+        # Cabang dikenali dari nama file; kalau tidak ada, pakai pilihan di atas.
+        nama_file = pdf_file.name.upper().replace("_", " ").replace("-", " ")
+        area_pdf = next(
+            (a for a in tables if a.upper() in nama_file), area)
+        try:
+            df_pdf_raw, meta = parse_laporan_ltq_pdf(pdf_file)
+        except ValueError as e:
+            st.error(f"{pdf_file.name}: {e}")
+            return
+        bagian_pdf.append(normalisasi_pdf(df_pdf_raw, area_pdf, tables))
+    pdf = pd.concat(bagian_pdf, ignore_index=True)
     try:
         acc, info = normalisasi_accurate(acc_file.getvalue(), acc_file.name, area, tables)
     except ValueError as e:
         st.error(str(e))
         return
-    pdf = normalisasi_pdf(df_pdf_raw, area, tables)
     hasil = bandingkan(pdf, acc)
     r = hasil["ringkasan"]
 
@@ -89,6 +99,12 @@ def render_validasi_ltq_menu():
     c4.metric("Qty Accurate", f"{r['qty_accurate']:,.0f}",
               delta=f"{r['selisih_qty']:,.0f}" if r["selisih_qty"] else None)
 
+    st.subheader("Summary per pelanggan")
+    st.dataframe(hasil["per_pelanggan"], use_container_width=True, hide_index=True)
+
+    st.subheader("Summary per nama barang")
+    st.dataframe(hasil["per_barang"], use_container_width=True, hide_index=True)
+
     if not hasil["detail_selisih"].empty:
         st.subheader("Selisih per tanggal & barang")
         st.dataframe(hasil["detail_selisih"], use_container_width=True, hide_index=True)
@@ -99,20 +115,20 @@ def render_validasi_ltq_menu():
         tampil["Tanggal"] = pd.to_datetime(tampil["Tanggal"]).dt.strftime("%d-%m-%Y")
         st.dataframe(tampil, use_container_width=True, hide_index=True)
 
-    st.subheader("Per barang")
-    st.dataframe(hasil["per_barang"], use_container_width=True, hide_index=True)
-
     buf = io.BytesIO()
     with pd.ExcelWriter(buf, engine="openpyxl") as writer:
         pd.DataFrame([r]).to_excel(writer, index=False, sheet_name="Ringkasan")
+        hasil["per_pelanggan"].to_excel(
+            writer, index=False, sheet_name="Summary per Pelanggan")
+        hasil["per_barang"].to_excel(
+            writer, index=False, sheet_name="Summary per Nama Barang")
         if not hasil["per_tanggal"].empty:
             hasil["per_tanggal"].to_excel(writer, index=False, sheet_name="Per Tanggal")
-        hasil["per_barang"].to_excel(writer, index=False, sheet_name="Per Barang")
         hasil["detail_selisih"].to_excel(writer, index=False, sheet_name="Detail Selisih")
     buf.seek(0)
     st.download_button(
         "⬇️ Download hasil validasi (.xlsx)",
         data=buf,
-        file_name=f"Validasi_LTQ_{area.replace(' ', '')}_{datetime.now().strftime('%Y%m%d')}.xlsx",
+        file_name=f"Validasi_LTQ_{datetime.now().strftime('%Y%m%d')}.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )

@@ -6,6 +6,8 @@ import pandas as pd
 from validasi_ltq import bandingkan, normalisasi_accurate, normalisasi_pdf, parse_angka
 
 TABLES = {
+    "Cibatu": [("RAPOT ANAK", "RAPOT ANAK")],
+    "Citamiang": [("RAPOT ANAK", "RAPOT ANAK")],
     "Karamat": [
         ("BUKU MENULIS HIJAIYYAH", "BUKU MENULIS HIJAIYYAH"),
         ("RISALAH MODEL BARU", "RISALAH MODEL BARU"),
@@ -76,3 +78,36 @@ class TestValidasiLtq(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSummaryPerPelanggan(unittest.TestCase):
+    def test_summary_per_pelanggan_dan_per_barang(self):
+        # Meniru pivot Nenden: Cibatu 30rb, Citamiang 16rb, Karamat 191rb.
+        pdf = pd.concat([
+            normalisasi_pdf(pd.DataFrame([
+                {"Tanggal": "15-11-2026", "Nama Item": "RAPOT ANAK", "Qty": "1", "Subtotal": "30.000"}]),
+                "Cibatu", TABLES),
+            normalisasi_pdf(pd.DataFrame([
+                {"Tanggal": "15-11-2026", "Nama Item": "RAPOT ANAK", "Qty": "2", "Subtotal": "16.000"}]),
+                "Citamiang", TABLES),
+            normalisasi_pdf(pd.DataFrame([
+                {"Tanggal": "15-11-2026", "Nama Item": "RAPOT ANAK", "Qty": "1", "Subtotal": "191.000"}]),
+                "Karamat", TABLES),
+        ], ignore_index=True)
+        buf = io.BytesIO()
+        pd.DataFrame([
+            {"Nama Pelanggan": "Buku Pustaka di LTQ Cibatu", "Tanggal Faktur": "15-11-2026",
+             "Nama Barang": "RAPOT ANAK", "Kuantitas": 1, "Total Harga": 30000},
+            {"Nama Pelanggan": "C.00003", "Tanggal Faktur": "15-11-2026",
+             "Nama Barang": "RAPOT ANAK", "Kuantitas": 2, "Total Harga": 16000},
+            {"Nama Pelanggan": "Buku Pustaka di LTQ Karamat", "Tanggal Faktur": "15-11-2026",
+             "Nama Barang": "RAPOT ANAK", "Kuantitas": 1, "Total Harga": 191000},
+        ]).to_excel(buf, index=False)
+        acc, _ = normalisasi_accurate(buf.getvalue(), "acc.xlsx", "Karamat", TABLES)
+        hasil = bandingkan(pdf, acc)
+        per_pelanggan = hasil["per_pelanggan"].set_index("Pelanggan")
+        self.assertEqual(per_pelanggan.loc["Buku Pustaka di LTQ Cibatu", "Nilai PDF"], 30000)
+        self.assertEqual(per_pelanggan.loc["Buku Pustaka di LTQ Citamiang", "Nilai Accurate"], 16000)
+        self.assertEqual(per_pelanggan.loc["Buku Pustaka di LTQ Karamat", "Selisih Nilai"], 0)
+        self.assertTrue((hasil["per_pelanggan"]["Status"] == "Cocok").all())
+        self.assertEqual(hasil["per_barang"].iloc[0]["Nilai PDF"], 237000)
