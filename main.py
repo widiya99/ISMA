@@ -1,6 +1,6 @@
 import streamlit as st
 
-st.set_page_config(page_title="Menu Konversi Accurate", layout="wide")
+st.set_page_config(page_title="Accurate", layout="wide")
 
 st.sidebar.title("📋 Pilih Menu")
 menu = st.sidebar.radio(
