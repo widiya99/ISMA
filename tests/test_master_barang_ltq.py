@@ -23,8 +23,9 @@ class TestMasterBarangLtq(unittest.TestCase):
 
 
     def test_kode_dan_satuan_persis_master(self):
-        assert master_item("BUKU MENULIS HIJAIYYAH")[1] == "100256"
-        assert get_unit("BUKU MENULIS HIJAIYYAH", "100256") == "pcs"
+        # 100256 non-aktif di Accurate -> dipetakan ke BUKU HIJAIYAH 100045
+        assert master_item("BUKU MENULIS HIJAIYYAH")[1] == "100045"
+        assert get_unit("BUKU HIJAIYAH", "100045") == "PCS"
         assert master_item("Buku Prestasi Iqra SDIT")[1] == "100174"
         assert get_unit("Buku Prestasi Iqra SDIT", "100174") == "PCS"
         assert master_item("Buku Pintar Prestasi Taud")[1] == "BUKU PINTAR TAUD"
@@ -38,7 +39,7 @@ class TestMasterBarangLtq(unittest.TestCase):
     def test_alias_lama_jadi_nama_resmi_master(self):
         assert canonical_accurate_name("Buku Pintar") == "Buku Prestasi Iqra SDIT"
         assert canonical_accurate_name("BUKU PINTAR TAUD") == "Buku Pintar Prestasi Taud"
-        assert canonical_accurate_name("BUKU HIJAIYAH") == "BUKU MENULIS HIJAIYYAH"
+        assert canonical_accurate_name("BUKU MENULIS HIJAIYYAH") == "BUKU HIJAIYAH"
         assert canonical_accurate_name("juz amma 30") == "Juz amma 30"
         assert canonical_accurate_name("RISALAH MODEL BARU") == "RISALAH MODEL BARU"
         # Tidak ada di master -> tidak boleh masuk template.
@@ -48,8 +49,8 @@ class TestMasterBarangLtq(unittest.TestCase):
     def test_tebakan_mapping(self):
         assert guess_accurate_name("BUKU MENULIS JUZ 30", "BUKU MENULIS JUZ 30") == (
             "BUKU MENULIS JUZ 30", "tabel")
-        assert guess_accurate_name("BUKU MENULIS HIJAIYYAH", None) == (
-            "BUKU MENULIS HIJAIYYAH", "master")
+        assert guess_accurate_name("BUKU MENULIS HIJAIYYAH", "BUKU MENULIS HIJAIYYAH") == (
+            "BUKU HIJAIYAH", "tabel")
         assert guess_accurate_name("RISALAH MODEL BARU", None) == (
             "RISALAH MODEL BARU", "master")
 

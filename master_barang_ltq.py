@@ -70,7 +70,10 @@ MASTER_BARANG_LTQ = [
     ('Pustaka Ekraf', '100172', 'Buku Kelompok A ( Hijaiyah, Angka, Abjad, Garis)', 'PCS', 0),
     ('Pustaka Ekraf', '100173', 'Buku Kelompok B ( Hijaiyah, Abjad )', 'PCS', 0),
     ('Pustaka Ekraf', '100171', 'Buku Paket', 'PCS', 0),
-    ('Pustaka Ekraf', '100256', 'BUKU MENULIS HIJAIYYAH', 'pcs', 12000),
+    # BUKU MENULIS HIJAIYYAH (kode 100256 di daftar master) berstatus
+    # Non Aktif di Accurate (error import 19 Des 2026), jadi atas
+    # pilihan Nenden dipetakan ke barang aktif BUKU HIJAIYAH ini.
+    ('Pustaka Ekraf', '100045', 'BUKU HIJAIYAH', 'PCS', 12000),
     ('Pustaka Ekraf', '100176', 'Buku Prestasi', 'PCS', 0),
     ('Pustaka Ekraf', 'CEPAT MEMBACA', 'CEPAT MEMBACA', 'pcs', 10000),
     ('Pustaka Ekraf', 'HADITS DOA SD BAGIAN 2', 'HADITS DOA SD BAGIAN 2', 'pcs', 10000),
@@ -88,7 +91,8 @@ MASTER_BARANG_LTQ = [
 ALIAS_NAMA_ACCURATE = {
     "Buku Pintar": "Buku Prestasi Iqra SDIT",          # kode 100174
     "BUKU PINTAR TAUD": "Buku Pintar Prestasi Taud",   # kode BUKU PINTAR TAUD
-    "BUKU HIJAIYAH": "BUKU MENULIS HIJAIYYAH",         # kode 100256
+    "BUKU MENULIS HIJAIYYAH": "BUKU HIJAIYAH",         # 100256 non-aktif -> kode 100045
+    "BUKU MENULIS HIJAIYAH": "BUKU HIJAIYAH",
     "Almatsurat Sughro": "AL-MATSUROT SUGHRO",
 }
 
