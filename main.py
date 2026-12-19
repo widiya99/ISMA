@@ -5,7 +5,7 @@ st.set_page_config(page_title="Accurate", layout="wide")
 st.sidebar.title("📋 Pilih Menu")
 menu = st.sidebar.radio(
     "Menu",
-    ["LTQ", "Isma", "Payment Isma", "Payment Piutang Isma", "Template Pendapatan"],
+    ["LTQ", "Validasi LTQ", "Isma", "Payment Isma", "Payment Piutang Isma", "Template Pendapatan"],
     label_visibility="collapsed",
 )
 
@@ -15,6 +15,12 @@ menu = st.sidebar.radio(
 if menu == "LTQ":
     with open("ltq_menu.py", encoding="utf-8") as f:
         exec(f.read(), {"__name__": "__main__"})
+elif menu == "Validasi LTQ":
+    with open("validasi_ltq_menu.py", encoding="utf-8") as f:
+        code = f.read()
+    namespace = {"__name__": "validasi_ltq_menu"}
+    exec(code, namespace)
+    namespace["render_validasi_ltq_menu"]()
 elif menu == "Isma":
     with open("isma_menu.py", encoding="utf-8") as f:
         code = f.read()
