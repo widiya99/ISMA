@@ -57,7 +57,29 @@ def load_customers(ltq_menu_path=None):
 
 
 def nama_pelanggan(area):
-    return f"Buku Pustaka di LTQ {area}"
+    return f"Buku Pustaka di LTQ {area}" if area else "LTQ (cabang tidak diketahui)"
+
+
+def deteksi_area_dari_nama_file(nama_file, conversion_tables=None):
+    """Cabang LTQ dari nama file PDF, mis. ..._LTQ_KARAMAT_... -> Karamat."""
+    tables = conversion_tables if conversion_tables is not None else load_conversion_tables()
+    teks = normalize(str(nama_file).replace("_", " ").replace("-", " "))
+    for area in tables:
+        if normalize(area) in teks:
+            return area
+    return None
+
+
+def _lookup(area, tables):
+    """Tabel konversi satu cabang, atau gabungan semua cabang bila area None."""
+    if area:
+        return {normalize(sipp): acc for sipp, acc in tables.get(area, [])}
+    gabungan = {}
+    for pairs in tables.values():
+        for sipp, acc in pairs:
+            if acc:
+                gabungan.setdefault(normalize(sipp), acc)
+    return gabungan
 
 
 def _pelanggan_resmi(nilai, area_default, customers=None):
@@ -72,7 +94,7 @@ def _pelanggan_resmi(nilai, area_default, customers=None):
             if normalize(c["area"]) in normalize(teks):
                 return c["nama"]
         return teks
-    return nama_pelanggan(area_default)
+    return nama_pelanggan(area_default) if area_default else nama_pelanggan(None)
 
 
 def parse_angka(value):
@@ -119,10 +141,14 @@ def _identitas_barang(nama=None, kode=None, lookup=None):
     return "", "", ""
 
 
-def normalisasi_pdf(df_pdf, area, conversion_tables=None):
-    """DataFrame transaksi PDF -> kolom baku Tanggal/Barang/Kode/Qty/Nilai."""
+def normalisasi_pdf(df_pdf, area=None, conversion_tables=None):
+    """DataFrame transaksi PDF -> kolom baku Tanggal/Barang/Kode/Qty/Nilai.
+
+    area boleh None (cabang tidak diketahui): mapping memakai gabungan
+    tabel konversi semua cabang dan pelanggan ditandai tidak diketahui.
+    """
     tables = conversion_tables if conversion_tables is not None else load_conversion_tables()
-    lookup = {normalize(sipp): acc for sipp, acc in tables.get(area, [])}
+    lookup = _lookup(area, tables)
     rows = []
     for _, r in df_pdf.iterrows():
         kunci, nama, kode = _identitas_barang(nama=r.get("Nama Item"), lookup=lookup)
@@ -190,10 +216,10 @@ def _baca_semua_sheet(file_bytes, nama_file):
     return {sheet: xls.parse(sheet, header=None, dtype=object) for sheet in xls.sheet_names}
 
 
-def normalisasi_accurate(file_bytes, nama_file, area, conversion_tables=None):
+def normalisasi_accurate(file_bytes, nama_file, area=None, conversion_tables=None):
     """File ekspor Accurate -> (DataFrame baku, info kolom yang terdeteksi)."""
     tables = conversion_tables if conversion_tables is not None else load_conversion_tables()
-    lookup = {normalize(sipp): acc for sipp, acc in tables.get(area, [])}
+    lookup = _lookup(area, tables)
 
     terbaik = None
     for sheet, raw in _baca_semua_sheet(file_bytes, nama_file).items():

@@ -3,7 +3,8 @@ import unittest
 
 import pandas as pd
 
-from validasi_ltq import bandingkan, normalisasi_accurate, normalisasi_pdf, parse_angka
+from validasi_ltq import (bandingkan, deteksi_area_dari_nama_file,
+                          normalisasi_accurate, normalisasi_pdf, parse_angka)
 
 TABLES = {
     "Cibatu": [("RAPOT ANAK", "RAPOT ANAK")],
@@ -111,3 +112,18 @@ class TestSummaryPerPelanggan(unittest.TestCase):
         self.assertEqual(per_pelanggan.loc["Buku Pustaka di LTQ Karamat", "Selisih Nilai"], 0)
         self.assertTrue((hasil["per_pelanggan"]["Status"] == "Cocok").all())
         self.assertEqual(hasil["per_barang"].iloc[0]["Nilai PDF"], 237000)
+
+
+class TestTanpaPilihCabang(unittest.TestCase):
+    def test_deteksi_cabang_dari_nama_file(self):
+        self.assertEqual(
+            deteksi_area_dari_nama_file("Laporan_Fasilitas_Belajar_LTQ_KARAMAT_15-21_NOV.pdf", TABLES),
+            "Karamat")
+        self.assertEqual(
+            deteksi_area_dari_nama_file("LTQ Citamiang desember.pdf", TABLES), "Citamiang")
+        self.assertIsNone(deteksi_area_dari_nama_file("laporan.pdf", TABLES))
+
+    def test_pdf_tanpa_cabang_tetap_terpetakan(self):
+        pdf = normalisasi_pdf(DF_PDF, None, TABLES)
+        self.assertEqual(pdf.iloc[0]["Barang"], "BUKU HIJAIYAH")
+        self.assertEqual(pdf.iloc[0]["Pelanggan"], "LTQ (cabang tidak diketahui)")

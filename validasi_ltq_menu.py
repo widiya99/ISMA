@@ -7,7 +7,8 @@ import pandas as pd
 import streamlit as st
 
 from laporan_ltq import parse_laporan_ltq_pdf
-from validasi_ltq import bandingkan, load_conversion_tables, normalisasi_accurate, normalisasi_pdf
+from validasi_ltq import (bandingkan, deteksi_area_dari_nama_file,
+                          load_conversion_tables, normalisasi_accurate, normalisasi_pdf)
 
 
 def _rp(nilai):
@@ -25,14 +26,11 @@ def render_validasi_ltq_menu():
     )
 
     tables = load_conversion_tables()
-    area = st.selectbox(
-        "Cabang LTQ (untuk PDF yang nama filenya tidak menyebut cabang)",
-        list(tables.keys()))
 
     col1, col2 = st.columns(2)
     with col1:
         pdf_files = st.file_uploader(
-            "1. Laporan PDF fasilitas belajar (boleh beberapa cabang sekaligus)",
+            "1. Laporan PDF fasilitas belajar (upload sekaligus, semua cabang)",
             type=["pdf"], key="validasi_pdf", accept_multiple_files=True)
     with col2:
         acc_file = st.file_uploader(
@@ -48,11 +46,12 @@ def render_validasi_ltq_menu():
         return
 
     bagian_pdf = []
+    tanpa_cabang = []
     for pdf_file in pdf_files:
-        # Cabang dikenali dari nama file; kalau tidak ada, pakai pilihan di atas.
-        nama_file = pdf_file.name.upper().replace("_", " ").replace("-", " ")
-        area_pdf = next(
-            (a for a in tables if a.upper() in nama_file), area)
+        # Cabang/departemen dikenali otomatis dari nama file PDF.
+        area_pdf = deteksi_area_dari_nama_file(pdf_file.name, tables)
+        if area_pdf is None:
+            tanpa_cabang.append(pdf_file.name)
         try:
             df_pdf_raw, meta = parse_laporan_ltq_pdf(pdf_file)
         except ValueError as e:
@@ -60,8 +59,16 @@ def render_validasi_ltq_menu():
             return
         bagian_pdf.append(normalisasi_pdf(df_pdf_raw, area_pdf, tables))
     pdf = pd.concat(bagian_pdf, ignore_index=True)
+    if tanpa_cabang:
+        st.warning(
+            "Nama file berikut tidak menyebut cabang, jadi di summary per "
+            "pelanggan masuk 'LTQ (cabang tidak diketahui)': "
+            + ", ".join(tanpa_cabang)
+            + ". Ganti nama filenya menyertakan cabang (mis. LTQ_KARAMAT) "
+            "supaya summary per pelanggannya tepat."
+        )
     try:
-        acc, info = normalisasi_accurate(acc_file.getvalue(), acc_file.name, area, tables)
+        acc, info = normalisasi_accurate(acc_file.getvalue(), acc_file.name, None, tables)
     except ValueError as e:
         st.error(str(e))
         return
