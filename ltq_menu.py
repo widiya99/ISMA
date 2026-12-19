@@ -5,6 +5,8 @@ from datetime import datetime
 import pandas as pd
 import streamlit as st
 
+from laporan_ltq import parse_laporan_ltq_pdf
+
 
 
 
@@ -51,7 +53,7 @@ CONVERSION_TABLES = {
         ("IQRO DEWASA (HVS PUTIH WARNA)", "IQRO DEWASA (HVS PUTIH WARNA)"),
         ("Juz amma 30", "Juz amma 30"),
         ("MUSHAF BESAR SLETING BARU", "MUSHAF BESAR SLETING BARU"),
-        ("BUKU MENULIS JUZ 30", "BUKU HIJAIYAH"),
+        ("BUKU MENULIS JUZ 30", "BUKU MENULIS JUZ 30"),
         ("FASILITAS KELAS ANDALUSIA", None),
         ("FASILITAS KELAS MEKAH", None),
         ("FASILITAS KELAS MADINAH", None),
@@ -91,7 +93,7 @@ CONVERSION_TABLES = {
         ("MUSHAF SLETING KECIL", "MUSHAF SLETING KECIL"),
         ("Buku Tulis", None),
         ("BUKU MENULIS HIJAIYAH", "AL-MATSUROT SUGHRO"),
-        ("BUKU MENULIS JUZ 30", "BUKU HIJAIYAH"),
+        ("BUKU MENULIS JUZ 30", "BUKU MENULIS JUZ 30"),
         ("FASILITAS KELAS ANDALUSIA", None),
         ("FASILITAS KELAS MEKAH", None),
         ("FASILITAS KELAS MADINAH", None),
@@ -138,11 +140,11 @@ CONVERSION_TABLES = {
         ("Buku Bahasa Arab BAru", "BUKU BAHASA ARAB"),
         ("Buku Attibyan", None),
         ("Buku Gambar", None),
-        ("Buku Menulis Hijaiyah", "BUKU HIJAIYAH"),
+        ("Buku Menulis Hijaiyah", "BUKU MENULIS HIJAIYYAH"),
         ("Buku Rumah Tahfidz", None),
         ("Buku Tulis", None),
         ("BUKU MENULIS JUZ 30", "BUKU MENULIS JUZ 30"),
-        ("BUKU MENULIS HIJAIYAH", "BUKU HIJAIYAH"),
+        ("BUKU MENULIS HIJAIYAH", "BUKU MENULIS HIJAIYYAH"),
         ("CD Murottal", None),
         ("FASILITAS KELAS ANDALUSIA", None),
         ("FASILITAS KELAS MEKAH", None),
@@ -164,7 +166,7 @@ CONVERSION_TABLES = {
         ("JUZ AMMA 30", "Juz Amma 30"),
         ("JUZ-AMMA (28-30)", "JUZ AMMA (28-30)"),
         ("Juz 28 - 30", "JUZ AMMA (28-30)"),
-        ("JUZ-AMMA(26-30)", "JUZ AMMA (28-30)"),
+        ("JUZ-AMMA(26-30)", "JUZ AMMA (26-30)"),
         ("KARTU INFAK", "Kartu Infak"),
         ("Kaos Kaki", None),
         ("Kaos Kaki Baru", None),
@@ -211,7 +213,7 @@ CONVERSION_TABLES = {
     "Cikembar": [
         ("AYAT GHORIBAH", "BUKU AYAT GHORIB"),
         ("AL-MATSUROT SUGHRO", "AL-MATSUROT SUGHRO"),
-        ("BUKU MENULIS HIJAIYAH", "BUKU HIJAIYAH"),
+        ("BUKU MENULIS HIJAIYAH", "BUKU MENULIS HIJAIYYAH"),
         ("BUKU MENULIS JUZ 30", "BUKU MENULIS JUZ 30"),
         ("FASILITAS KELAS ANDALUSIA", None),
         ("FASILITAS KELAS MEKAH", None),
@@ -260,7 +262,7 @@ CONVERSION_TABLES = {
         ("Buku Tulis", None),
         ("Buku Tabungan", "Kartu Infak"),
         ("BUKU MENULIS JUZ 30", "BUKU MENULIS JUZ 30"),
-        ("BUKU MENULIS HIJAIYAH", "BUKU HIJAIYAH"),
+        ("BUKU MENULIS HIJAIYAH", "BUKU MENULIS HIJAIYYAH"),
         ("BUKU MEWARNAI", None),
         ("CD Murottal", None),
         ("FASILITAS KELAS ANDALUSIA", None),
@@ -370,155 +372,14 @@ def normalize(s: str) -> str:
     s = re.sub(r"[^A-Z0-9]+", " ", s)
     return re.sub(r"\s+", " ", s).strip()
 
-# ---------------------------------------------------------------------------
-# Mapping Nama Produk Accurate -> Kode Produk Accurate
-# Sumber: sheet "Produk Accurate" di file mapingan_kode_buat_template.xlsx
-# Key di-normalize supaya matching tidak peduli huruf besar/kecil.
-# ---------------------------------------------------------------------------
-PRODUCT_CODE_TABLE = [
-    ("AL-MATSUROT SUGHRO", "AL-MATSUROT SUGHRO"),
-    ("Almatsurat Sughro", "100165"),
-    ("BACALAH", "BACALAH"),
-    ("BUKTI PENERIMAAN KAS KECIL", "BUKTI PENERIMAAN KAS KECIL"),
-    ("BUKTI PENGELUARAN KAS", "BUKTI PENGELUARAN KAS"),
-    ("BUKU ABU HAWARIY", "BUKU ABU HAWARIY"),
-    ("BUKU BAHASA ARAB", "BUKU BAHASA ARAB"),
-    ("BUKU DIROSAH TKIT", "BUKU DIROSAH TKIT"),
-    ("BUKU KETIKA PENGHAFAL JATUH CINTA", "BUKU KETIKA PENGHAFAL JATUH CINTA"),
-    ("BUKU MENULIS JUZ 30", "BUKU MENULIS JUZ 30"),
-    ("BUKU PINTAR MEMBACA", "BUKU PINTAR MEMBACA"),
-    ("BUKU PINTAR TAUD", "BUKU PINTAR TAUD"),
-    ("Buku Kelompok A ( Hijaiyah, Angka, Abjad, Garis)", "100172"),
-    ("Buku Kelompok B ( Hijaiyah, Abjad )", "100173"),
-    ("Buku Paket", "100171"),
-    ("Buku Panduan Doa dan Hadis", "100175"),
-    ("Buku Pintar", "100174"),
-    ("Buku Prestasi", "100176"),
-    ("CEPAT MEMBACA", "CEPAT MEMBACA"),
-    ("HADITS DOA SD BAGIAN 2", "HADITS DOA SD BAGIAN 2"),
-    ("MEJA LEKAR", "MEJA LEKAR"),
-    ("MUTABAAH KC", "MUTABAAH KC"),
-    ("MUTABAAH TAUD", "MUTABAAH TAUD"),
-    ("SAMPUL RAPOT TK1", "SAMPUL RAPOT TK1"),
-    ("SAMPUL RAPOT TK2", "SAMPUL RAPOT TK2"),
-    ("TAS AT TARTIL", "TAS AT TARTIL"),
-    ("Buku Ilmu Tajwid DR. Aiman", "Buku Ilmu Tajwid DR. Aiman"),
-    ("IQRA ANAK 6 JILID", "IQRA ANAK 6 JILID"),
-    ("IQRO DEWASA (HVS PUTIH WARNA)", "IQRO DEWASA (HVS PUTIH WARNA)"),
-    ("IQRO DEWASA KERTAS BURAM", "IQRO DEWASA KERTAS BURAM"),
-    ("IQRO KLASIK", "IQRO KLASIK"),
-    ("IQRO SATUAN", "IQRO SATUAN"),
-    ("JUZ AMMA (1-2)", "JUZ AMMA (1-2)"),
-    ("JUZ AMMA (26-30)", "JUZ AMMA (26-30)"),
-    ("JUZ AMMA (28-30)", "JUZ AMMA (28-30)"),
-    ("METODE KUNCI", "METODE KUNCI"),
-    ("MUSHAF ATTARTIL B5", "MUSHAF ATTARTIL B5"),
-    ("MUSHAF BESAR SLETING BARU", "MUSHAF BESAR SLETING BARU"),
-    ("MUSHAF HAFALAN KECIL", "MUSHAF HAFALAN KECIL"),
-    ("MUSHAF SLETING KECIL", "MUSHAF SLETING KECIL"),
-    ("MUTABAAH ANAK", "MUTABAAH ANAK"),
-    ("MUTABAAH DEWASA", "MUTABAAH DEWASA"),
-    ("RAPOT ANAK", "RAPOT ANAK"),
-    ("RAPOT DEWASA", "RAPOT DEWASA"),
-    ("RISALAH", "RISALAH"),
-    ("Buku Ayat Ghorib", "100094"),
-    ("Buku Hijaiyah", "100045"),
-    ("Kartu Infak", "100101"),
-    ("Juz amma 30", "Juz amma 30"),
-]
-
-PRODUCT_CODE_MAP = {normalize(nama): kode for nama, kode in PRODUCT_CODE_TABLE}
-
-# ---------------------------------------------------------------------------
-# Mapping Nama/Kode Produk Accurate -> Satuan (Nama Satuan)
-# Sumber: sheet "Pustaka Ekraf" & "Pustaka Ustadz" (kolom Kode Barang / Nama
-# Barang / Nama Satuan). Hampir semua produk satuannya "pcs" (lowercase) —
-# supaya konsisten dengan master data Accurate dan tidak ada lagi campuran
-# "pcs"/"PCS"/"PCs" yang bikin Accurate reject saat import.
-# Yang tidak "pcs" cukup didaftarkan di UNIT_TABLE; sisanya otomatis pakai
-# DEFAULT_UNIT. Key di-normalize (upper, non-alnum -> spasi) supaya matching
-# case-insensitive & tidak peduli tanda baca.
-# ---------------------------------------------------------------------------
-UNIT_TABLE = [
-    # --- Sheet "Pustaka Ekraf" ---
-    ("AL-MATSUROT SUGHRO", "pcs"),
-    ("BACALAH", "pcs"),
-    ("100094", "PCS"),
-    ("SAMPUL RAPOT TK1", "pcs"),
-    ("BUKTI PENERIMAAN KAS KECIL", "pcs"),
-    ("100175", "PCS"),
-    ("SAMPUL RAPOT TK2", "pcs"),
-    ("BUKTI PENGELUARAN KAS", "pcs"),
-    ("BUKU ABU HAWARIY", "pcs"),
-    ("BUKU BAHASA ARAB", "pcs"),
-    ("100101", "PCS"),
-    ("BUKU DIROSAH TKIT", "pcs"),
-    ("BUKU KETIKA PENGHAFAL JATUH CINTA", "pcs"),
-    ("BUKU MENULIS JUZ 30", "pcs"),
-    ("100174", "PCS"),
-    ("BUKU PINTAR MEMBACA", "pcs"),
-    ("BUKU PINTAR TAUD", "pcs"),
-    ("100172", "PCS"),
-    ("100173", "PCS"),
-    ("100171", "PCS"),
-    ("100176", "PCS"),
-    ("CEPAT MEMBACA", "pcs"),
-    ("HADITS DOA SD BAGIAN 2", "pcs"),
-    ("100209", "PCS"),
-    ("MEJA LEKAR", "bh"),
-    ("MUTABAAH KC", "pcs"),
-    ("MUTABAAH TAUD", "pcs"),
-    ("TAS AT TARTIL", "pcs"),
-    ("Buku Mutabaah AGQ", "pcs"),
-    # --- Sheet "Pustaka Ustadz" ---
-    ("Buku Ilmu Tajwid DR. Aiman", "pcs"),
-    ("IQRO DEWASA (HVS PUTIH WARNA)", "pcs"),
-    ("IQRO DEWASA KERTAS BURAM", "pcs"),
-    ("IQRO KLASIK", "pcs"),
-    ("Hutang Konsinyasi", ""),  # satuan kosong di sumber -> fallback DEFAULT_UNIT
-    ("IQRO SATUAN", "pcs"),
-    ("JUZ AMMA (26-30)", "pcs"),
-    ("MUSHAF SLETING KECIL", "pcs"),
-    ("RISALAH", "pcs"),
-    ("MUSHAF ATTARTIL B5", "pcs"),
-    ("MUSHAF HAFALAN KECIL", "pcs"),
-    ("MUSHAF BESAR SLETING BARU", "pcs"),
-    ("JUZ AMMA (1-2)", "pcs"),
-    ("RAPOT DEWASA", "pcs"),
-    ("IQRA ANAK 6 JILID", "pcs"),
-    ("RAPOT ANAK", "pcs"),
-    ("JUZ AMMA (28-30)", "pcs"),
-    ("MUTABAAH ANAK", "pcs"),
-    ("METODE KUNCI", "pcs"),
-    ("MUTABAAH DEWASA", "pcs"),
-    ("Juz amma 30", "pcs"),
-    ("BUKU HIJAIYAH", "PCS"),
-    ("BUKU MENULIS HIJAIYYAH", "pcs"),
-]
-# Buang entry dengan value kosong (biar tidak override DEFAULT_UNIT dengan "")
-UNIT_TABLE = [(k, v) for k, v in UNIT_TABLE if v]
-UNIT_MAP = {normalize(k): v for k, v in UNIT_TABLE}
-DEFAULT_UNIT = "pcs"
-
-
-def get_unit(accurate_name: str, kode_produk: str) -> str:
-    """
-    Tentukan ITEM:UNIT berdasarkan kode produk dulu (lebih spesifik),
-    lalu nama produk Accurate, fallback ke DEFAULT_UNIT kalau tidak ada
-    di UNIT_MAP sama sekali. Ini menggantikan hardcode "pcs" yang lama,
-    supaya nilainya selalu konsisten (lowercase, seragam) dan tidak lagi
-    tercampur pcs/PCS/PCs yang menyebabkan Accurate reject saat import.
-    """
-    if kode_produk:
-        u = UNIT_MAP.get(normalize(kode_produk))
-        if u:
-            return u
-    if accurate_name:
-        u = UNIT_MAP.get(normalize(accurate_name))
-        if u:
-            return u
-    return DEFAULT_UNIT
-
+from master_barang_ltq import (
+    MASTER_BARANG_LTQ,
+    PRODUCT_CODE_MAP,
+    canonical_accurate_name,
+    get_unit,
+    guess_accurate_name,
+    master_item,
+)
 
 def build_lookup(area: str) -> dict:
     """
@@ -548,7 +409,7 @@ def find_column(df: pd.DataFrame, candidates: list) -> str:
 
 st.title("📚 Konversi Transaksi Accurate Attartil")
 st.caption(
-    "Upload laporan penjualan fasilitas belajar (Excel) untuk 1 cabang LTQ, "
+    "Upload laporan penjualan fasilitas belajar (PDF atau Excel) untuk 1 cabang LTQ, "
     "lalu unduh file siap-import ke Accurate."
 )
 
@@ -583,30 +444,69 @@ with st.expander(f"Lihat tabel konversi lengkap — {area}"):
     )
     st.dataframe(preview_df, use_container_width=True, hide_index=True)
 
-with st.expander("Lihat tabel satuan (ITEM:UNIT) per produk"):
+with st.expander("Lihat master barang LTQ (nama, kode & satuan Accurate)"):
     unit_preview_df = pd.DataFrame(
-        UNIT_TABLE + [("(semua produk lain)", DEFAULT_UNIT)],
-        columns=["Nama/Kode Produk Accurate", "Satuan"],
+        MASTER_BARANG_LTQ,
+        columns=["Kategori Barang", "Kode Barang", "Nama Barang", "Nama Satuan", "Harga Jual Default"],
     )
     st.dataframe(unit_preview_df, use_container_width=True, hide_index=True)
     st.caption(
-        "Kalau ternyata master satuan di Accurate pakai case berbeda (misal 'PCS' "
-        "bukan 'pcs'), atau ada produk lain yang satuannya bukan 'pcs', edit "
-        "UNIT_TABLE / DEFAULT_UNIT di kode."
+        "Diseragamkan dengan daftar barang & jasa Pustaka EKRAF dan USTADZ "
+        "per 19 Des 2026 (50 barang). Nama, kode, dan satuan di template "
+        "semuanya diambil dari master ini."
     )
 
 # ---------------------------------------------------------------------------
 # Step 2: upload file laporan penjualan
 # ---------------------------------------------------------------------------
-st.header("2. Upload File Laporan Penjualan (.xlsx)")
-uploaded = st.file_uploader("Pilih file Excel laporan penjualan", type=["xlsx", "xls"])
+st.header("2. Upload File Laporan Penjualan (.pdf / .xlsx)")
+uploaded = st.file_uploader(
+    "Pilih file laporan penjualan fasilitas belajar (PDF seperti "
+    "Laporan_Fasilitas_Belajar_LTQ_KARAMAT_15-21_NOV.pdf, atau Excel)",
+    type=["pdf", "xlsx", "xls"], key="ltq_upload",
+)
 
 if uploaded is not None:
-    try:
-        raw_df = pd.read_excel(uploaded)
-    except Exception as e:
-        st.error(f"Gagal membaca file: {e}")
-        st.stop()
+    if uploaded.name.lower().endswith(".pdf"):
+        try:
+            # PDF: tabel transaksi dibaca dari garis bingkainya; tabel
+            # ringkasan (Total Qty/Tunai/Transfer) hanya untuk cek total.
+            raw_df, meta = parse_laporan_ltq_pdf(uploaded)
+        except ValueError as e:
+            st.error(str(e))
+            st.stop()
+
+        info = f"{meta['jumlah_baris']} baris transaksi"
+        if meta.get("periode"):
+            info += f" • Periode {meta['periode']}"
+        info += f" • Total Rp{meta['total_subtotal']:,.0f}"
+        st.info(info)
+        for label in ("grand_total", "total_keseluruhan"):
+            if meta.get(label) is not None and abs(meta[label] - meta["total_subtotal"]) > 0.5:
+                st.warning(
+                    "Jumlah Subtotal baris transaksi "
+                    f"(Rp{meta['total_subtotal']:,.0f}) tidak sama dengan "
+                    f"{label.replace('_', ' ').title()} di PDF "
+                    f"(Rp{meta[label]:,.0f}) — cek lagi file-nya sebelum import."
+                )
+        # Nama cabang tidak tertulis di isi PDF, hanya di nama file.
+        nama_file = uploaded.name.upper().replace("_", " ").replace("-", " ")
+        cabang_lain = [
+            c["area"] for c in CUSTOMERS
+            if c["area"] != area and c["area"].upper() in nama_file
+        ]
+        if cabang_lain:
+            st.warning(
+                f"Nama file menyebut cabang {cabang_lain[0]}, tapi cabang yang "
+                f"dipilih di atas adalah {area}. Pastikan pilihan cabangnya "
+                "sudah benar sebelum download hasil konversi."
+            )
+    else:
+        try:
+            raw_df = pd.read_excel(uploaded)
+        except Exception as e:
+            st.error(f"Gagal membaca file: {e}")
+            st.stop()
 
     st.write("Preview data mentah:")
     st.dataframe(raw_df.head(20), use_container_width=True)
@@ -705,20 +605,44 @@ if uploaded is not None:
     for item in unique_items:
         key = normalize(item)
         entry = lookup.get(key)
+        accurate_name, sumber = guess_accurate_name(
+            item, entry["accurate"] if entry else None
+        )
+        if accurate_name:
+            guesses[item] = accurate_name
+            if sumber == "tabel":
+                guess_notes[item] = (
+                    f"Otomatis via tabel konversi {area}: {entry['sipp']} → {accurate_name} "
+                    f"(kode {master_item(accurate_name)[1]})"
+                )
+            else:
+                guess_notes[item] = (
+                    f"Nama item sama dengan nama barang master: {accurate_name} "
+                    f"(kode {master_item(accurate_name)[1]})"
+                )
+            continue
+        guesses[item] = None
         if entry is None:
-            guesses[item] = None
-            guess_notes[item] = f"Nama item tidak ditemukan di tabel konversi cabang {area}"
-            continue
-        accurate_name = entry["accurate"]
-        if not accurate_name:
-            guesses[item] = None
-            guess_notes[item] = f"Belum ada 'Nama Produk di Accurate' di tabel konversi cabang {area}"
-            continue
-        guesses[item] = accurate_name
-        guess_notes[item] = f"Otomatis via tabel konversi {area}: {entry['sipp']} → {accurate_name}"
+            guess_notes[item] = (
+                f"Nama item tidak ditemukan di tabel konversi cabang {area} "
+                "dan tidak ada di master daftar barang Pustaka EKRAF/USTADZ"
+            )
+        elif not entry["accurate"]:
+            guess_notes[item] = (
+                f"Belum ada 'Nama Produk di Accurate' di tabel konversi cabang {area} "
+                "dan nama item tidak ada di master daftar barang"
+            )
+        else:
+            guess_notes[item] = (
+                f"Padanan tabel konversi {area} ({entry['accurate']}) tidak ada di "
+                "master daftar barang Pustaka EKRAF/USTADZ"
+            )
 
-    # opsi selectbox: semua Nama Produk Accurate unik yang muncul di tabel cabang ini
-    accurate_options = sorted({acc for _, acc in CONVERSION_TABLES.get(area, []) if acc})
+    # opsi selectbox: semua Nama Barang di master (50 barang), supaya
+    # pilihan manual pun selalu nama resmi Accurate.
+    accurate_options = sorted(
+        (nama for _, _, nama, _, _ in MASTER_BARANG_LTQ), key=str.casefold
+    )
     mapping_options = [UNREGISTERED_LABEL] + accurate_options
 
     mapping_df = pd.DataFrame({
@@ -757,6 +681,29 @@ if uploaded is not None:
         else:
             item_to_accurate[row["Nama Item (dari file)"]] = val
 
+    # Cek harga satuan laporan vs harga jual default master. Harga di
+    # template tetap harga laporan (Subtotal/Qty); ini hanya peringatan
+    # supaya selisihnya kelihatan sebelum import.
+    beda_harga = []
+    for item in unique_items:
+        accurate_name = item_to_accurate.get(item)
+        master = master_item(accurate_name) if accurate_name else None
+        if not master:
+            continue
+        harga_master = master[4]
+        for harga_laporan in sorted(grouped.loc[grouped["NamaItem"] == item, "UnitPrice"].unique()):
+            if harga_laporan > 0 and abs(harga_laporan - harga_master) > 0.5:
+                beda_harga.append(
+                    f"{item} → {master[2]} (kode {master[1]}): harga laporan "
+                    f"Rp{harga_laporan:,.0f}, harga master Rp{harga_master:,.0f}"
+                )
+    if beda_harga:
+        st.warning(
+            "Harga satuan di laporan berbeda dari harga jual default master "
+            "daftar barang (template tetap memakai harga laporan):\n- "
+            + "\n- ".join(beda_harga)
+        )
+
     # ---------------------------------------------------------------------
     # Step 4: generate output utama (Template Accurate, kolom lengkap)
     # ---------------------------------------------------------------------
@@ -785,6 +732,7 @@ if uploaded is not None:
             row["BRANCH"] = "EKRAF"
             row["DATE"] = date_str
             row["ITEM:ITEM NO"] = kode_produk if kode_produk else accurate_name
+            row["ITEM:NAME"] = canonical_accurate_name(accurate_name) or accurate_name
             row["ITEM:QUANTITY"] = r["Qty"]
             row["ITEM:UNITPRICE"] = r["UnitPrice"]
             row["ITEM:UNIT"] = get_unit(accurate_name, kode_produk)
@@ -852,4 +800,4 @@ if uploaded is not None:
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
 else:
-    st.info("Silakan upload file laporan penjualan (.xlsx) untuk melanjutkan.")
+    st.info("Silakan upload file laporan penjualan (.pdf / .xlsx) untuk melanjutkan.")
