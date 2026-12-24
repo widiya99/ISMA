@@ -89,6 +89,7 @@ BANK_ACCOUNT_TABLE = [
     ("BSI - 8964252740", "11011"),
     ("BSI KC - 7341714472", "11005"),
     ("BSI LTQ 1 - 7180990156", "11018"),
+    ("BJB SDIT - 5210206036346", "11009"),
 ]
 BANK_ACCOUNT_MAP = {normalize(nama): akun for nama, akun in BANK_ACCOUNT_TABLE}
 
@@ -114,6 +115,16 @@ JENIS_ACCOUNT_MAP = {
         "AGQ1": "2100701", "KC01": "2100702", "SD01": "2100703",
         "SPQ1": "2100704", "TD01": "2100705", "TK01": "2100706", "TK02": "2100707",
     },
+    # Infak Kelas memakai akun yang sama untuk semua departemen.
+    "Infak Kelas": {
+        "AGQ1": "4111233", "KC01": "4111233", "SD01": "4111233",
+        "SPQ1": "4111233", "TD01": "4111233", "TK01": "4111233", "TK02": "4111233",
+    },
+}
+
+# Nama akun yang ditulis persis di baris ACCOUNT untuk jenis tertentu.
+JENIS_ACCOUNT_NAME_MAP = {
+    "Infak Kelas": "Infak kelas",
 }
 
 # Label "Jenis" yang dipakai untuk membentuk Nama Akun, misal:
@@ -125,8 +136,16 @@ JENIS_LABEL_MAP = {
 
 
 def get_nama_akun(jenis: str, dept: str) -> str:
+    if jenis in JENIS_ACCOUNT_NAME_MAP:
+        return JENIS_ACCOUNT_NAME_MAP[jenis]
     label = JENIS_LABEL_MAP.get(jenis, jenis)
     return f"Dana Titipan TP {label}- {dept}"
+
+
+def is_infak_kelas(jenis: str, keterangan: str) -> bool:
+    """True bila Jenis atau Keterangan berisi frasa Infak/Infaq Kelas."""
+    text = normalize(f"{jenis} {keterangan}").replace("INFAQ", "INFAK")
+    return "INFAK KELAS" in text
 
 
 DARI_RE = re.compile(r"^(\S+)\s*-\s*(.+?)\s*\(Kelas", re.IGNORECASE)
@@ -227,6 +246,7 @@ def render_pendapatan_menu():
     col_tgl = find_column(data, ["Tgl"])
     col_dari = find_column(data, ["Dari"])
     col_jenis = find_column(data, ["Jenis"])
+    col_keterangan = find_column(data, ["Keterangan"])
     col_metode = find_column(data, ["Metode"])
     col_akunbank = find_column(data, ["Akun Bank"])
     col_tgltransfer = find_column(data, ["Tgl Transfer"])
@@ -263,7 +283,15 @@ def render_pendapatan_menu():
         if pd.isna(jumlah) or jumlah == 0:
             continue
 
-        jenis = str(r[col_jenis]).strip() if pd.notna(r[col_jenis]) else ""
+        jenis_asli = str(r[col_jenis]).strip() if pd.notna(r[col_jenis]) else ""
+        keterangan = (
+            str(r[col_keterangan]).strip()
+            if col_keterangan and pd.notna(r[col_keterangan]) else ""
+        )
+        # Baris yang Jenis/Keterangan-nya menyebut Infak Kelas (termasuk
+        # Dana Lain-lain berisi subsidi Infak Kelas) diseragamkan menjadi
+        # Infak Kelas agar masuk akun 4111233 dan cash-nya tergabung benar.
+        jenis = "Infak Kelas" if is_infak_kelas(jenis_asli, keterangan) else jenis_asli
         nis, nama = parse_dari(r[col_dari])
         akun_bank = str(r[col_akunbank]).strip() if pd.notna(r[col_akunbank]) else ""
         tgl_transfer = str(r[col_tgltransfer]).strip() if col_tgltransfer and pd.notna(r[col_tgltransfer]) else ""
