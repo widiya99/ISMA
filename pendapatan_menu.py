@@ -120,11 +120,15 @@ JENIS_ACCOUNT_MAP = {
         "AGQ1": "4111233", "KC01": "4111233", "SD01": "4111233",
         "SPQ1": "4111233", "TD01": "4111233", "TK01": "4111233", "TK02": "4111233",
     },
+    "Dana Uang Saku": {
+        "SPQ1": "220007",
+    },
 }
 
 # Nama akun yang ditulis persis di baris ACCOUNT untuk jenis tertentu.
 JENIS_ACCOUNT_NAME_MAP = {
     "Infak Kelas": "Infak kelas",
+    "Dana Uang Saku": "Dana Titipan Uang Saku - SPQ1",
 }
 
 # Label "Jenis" yang dipakai untuk membentuk Nama Akun, misal:
