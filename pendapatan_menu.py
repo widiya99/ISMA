@@ -337,7 +337,14 @@ def render_pendapatan_menu():
     data = data[data["_no_numeric"].notna()].copy()
 
     st.write("Preview data mentah (setelah baris ringkasan/Total dibuang):")
-    st.dataframe(data.head(20), use_container_width=True)
+    # Kolom tanpa header di file sumber terbaca NaN; nama kolom NaN membuat
+    # dataframe Streamlit gagal dirender (JSON tidak valid), jadi diganti teks.
+    preview = data.head(20).copy()
+    preview.columns = [
+        str(c) if pd.notna(c) and str(c).strip() else f"Kolom {i + 1}"
+        for i, c in enumerate(preview.columns)
+    ]
+    st.dataframe(preview.fillna(""), use_container_width=True)
 
     data["_tgl_parsed"] = pd.to_datetime(data[col_tgl], errors="coerce", dayfirst=True)
 
