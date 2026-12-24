@@ -331,18 +331,20 @@ def render_payment_piutang_menu():
     st.header("4. Pilih Periode Tagihan (khusus untuk selain SPP)")
     st.caption(
         "Dipakai untuk membentuk NUMBER produk Buku/PKBM/DKS/IP/DB "
-        "(format DEPT.KODE-YYYY, tahun diambil dari tahun awal Periode). "
-        "Hanya baris selain-SPP yang Periode-nya cocok yang diproses."
+        "(format DEPT.KODE-YYYY, tahun diambil dari tahun awal Periode "
+        "masing-masing baris). Pilih **Semua Periode** agar produk periode "
+        "lama ikut masuk bareng pembayaran piutang lainnya; pilih satu "
+        "Periode tertentu hanya bila memang ingin membatasi ke periode itu."
     )
-    periode_options = sorted({
+    periode_values = sorted({
         str(v).strip() for v in data[col_periode].dropna().tolist() if str(v).strip()
     })
-    if not periode_options:
+    if not periode_values:
         st.error("Tidak ditemukan nilai Periode di file ini.")
         st.stop()
+    periode_options = ["Semua Periode"] + periode_values
     selected_periode = st.selectbox("Periode Tagihan (untuk selain SPP)", periode_options, key="payment_piutang_periode")
-    selected_periode_year = parse_periode_year(selected_periode)
-    if selected_periode_year is None:
+    if selected_periode != "Semua Periode" and parse_periode_year(selected_periode) is None:
         st.error(
             f"Tidak bisa membaca tahun dari Periode '{selected_periode}'. "
             "Pastikan formatnya seperti '2025/2026'."
@@ -374,10 +376,13 @@ def render_payment_piutang_menu():
                 number = spp_number
             else:
                 periode_val = str(r[col_periode]).strip() if pd.notna(r[col_periode]) else None
-                if periode_val != selected_periode:
+                if selected_periode != "Semua Periode" and periode_val != selected_periode:
+                    continue
+                periode_year = parse_periode_year(periode_val)
+                if periode_year is None:
                     continue
                 kode = PRODUCT_CODE_MAP[prod]
-                number = f"{dept}.{kode}-{selected_periode_year}"
+                number = f"{dept}.{kode}-{periode_year}"
 
             records.append({
                 "Produk": prod,
