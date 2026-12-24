@@ -90,6 +90,9 @@ BANK_ACCOUNT_TABLE = [
     ("BSI KC - 7341714472", "11005"),
     ("BSI LTQ 1 - 7180990156", "11018"),
     ("BJB SDIT - 5210206036346", "11009"),
+    ("BJB TKIT - 5210206044584", "11015"),
+    ("BSI SPQ - 220 - 8964262220", "11010"),
+    ("BSI TABUNGAN TKIT 1 - 7364770067", "11034"),
 ]
 BANK_ACCOUNT_MAP = {normalize(nama): akun for nama, akun in BANK_ACCOUNT_TABLE}
 
@@ -123,12 +126,29 @@ JENIS_ACCOUNT_MAP = {
     "Dana Uang Saku": {
         "SPQ1": "220007",
     },
+    # Dipelajari dari template pendapatan sebelumnya (Oktober 2026).
+    "Dana Tabungan": {
+        "SD01": "2100103", "TD01": "2100105",
+        "TK01": "2100106", "TK02": "2100107",
+    },
+    "Dana Wisata": {
+        "TK01": "21012", "TK02": "21013",
+    },
+    "Dana Ekskul": {"SD01": "4111125"},
+    "Dana Psikotes": {"SD01": "4111140"},
+    # Di template SPQ1 sebelumnya Dana Komite masuk akun Forsat SPQ1.
+    "Dana Komite": {"SPQ1": "2100604"},
+    "Dana Talangan": {"SPQ1": "411121"},
 }
 
 # Nama akun yang ditulis persis di baris ACCOUNT untuk jenis tertentu.
 JENIS_ACCOUNT_NAME_MAP = {
     "Infak Kelas": "Infak kelas",
     "Dana Uang Saku": "Dana Titipan Uang Saku - SPQ1",
+    "Dana Ekskul": "Pendapatan Dana Ekskul",
+    "Dana Psikotes": "Pendapatan Psikotes",
+    "Dana Komite": "Dana Titipan TP Forsat- SPQ1",
+    "Dana Talangan": "Infak dan Sumbangan Tanpa Pembatasan",
 }
 
 # Label "Jenis" yang dipakai untuk membentuk Nama Akun, misal:
@@ -142,8 +162,54 @@ JENIS_LABEL_MAP = {
 def get_nama_akun(jenis: str, dept: str) -> str:
     if jenis in JENIS_ACCOUNT_NAME_MAP:
         return JENIS_ACCOUNT_NAME_MAP[jenis]
+    if jenis == "Dana Tabungan":
+        return f"Dana Titipan Tabungan Siswa- {dept}"
+    if jenis == "Dana Wisata":
+        return f"Dana Titipan Karya Wisata - {dept}"
     label = JENIS_LABEL_MAP.get(jenis, jenis)
     return f"Dana Titipan TP {label}- {dept}"
+
+
+def resolve_akun_pendapatan(jenis: str, keterangan: str, dept: str, dari: str = ""):
+    """Kembalikan (No Akun, Nama Akun) dari Jenis + Keterangan + Departemen.
+
+    Aturan Keterangan dipelajari dari template sebelumnya: Dana Lain-lain
+    tidak punya satu akun tetap, jadi hanya dipetakan bila Keterangan-nya
+    menyebut catering, uang lomba, atau infak siswa. Bila tidak jelas,
+    No Akun dikosongkan dan diberi peringatan, bukan ditebak.
+    """
+    ket = normalize(keterangan).replace("INFAQ", "INFAK")
+    if is_infak_kelas(jenis, keterangan):
+        return "4111233", "Infak kelas"
+    if "UANG LOMBA" in ket:
+        lomba = {"TK01": "220005", "SPQ1": "220009"}
+        if dept in lomba:
+            return lomba[dept], f"Dana Titipan Uang Lomba- {dept}"
+    if dept == "KC01" and (
+        "CATERING" in ket or "MAKAN" in ket or "RUMAH" in ket
+    ):
+        # Konfirmasi klien: dana makan dan uang rumah KC masuk catering.
+        return "4111137", "Pendapatan Catering - KC"
+    if dept == "KC01" and "PARMIN" in normalize(f"{dari} {keterangan}"):
+        # Hibah/infak tanpa pembatasan KC hanya untuk Pa Parmin.
+        return "411121", "Infak dan Sumbangan Tanpa Pembatasan"
+    if dept == "SPQ1" and "INFAK SISWA" in ket:
+        return "4111231", "Infak Siswa"
+    if dept == "SPQ1" and jenis == "Infak Lain-lain":
+        return "4111231", "Infak Siswa"
+    if dept == "SPQ1" and jenis == "Dana Lain-lain":
+        # Selain uang lomba/infak siswa/infak kelas di atas.
+        return "4111129", "Pendapatan Dana Lainnya"
+    if jenis == "Dana BOS Pusat" and dept == "SPQ1":
+        if "WUSTHO" in ket:
+            return "410213", "Pendapatan Dana BOS Wustho"
+        if "ULYA" in ket:
+            return "410214", "Pendapatan Dana BOS Ulya"
+        return None, None
+    no_akun = JENIS_ACCOUNT_MAP.get(jenis, {}).get(dept)
+    if no_akun:
+        return no_akun, get_nama_akun(jenis, dept)
+    return None, None
 
 
 def is_infak_kelas(jenis: str, keterangan: str) -> bool:
@@ -287,15 +353,17 @@ def render_pendapatan_menu():
         if pd.isna(jumlah) or jumlah == 0:
             continue
 
-        jenis_asli = str(r[col_jenis]).strip() if pd.notna(r[col_jenis]) else ""
+        # Jenis asli dipertahankan untuk No Penerimaan, seperti template
+        # sebelumnya (mis. Dana Lain-lain berisi Infak Kelas tetap tertulis
+        # Dana Lain-lain, akunnya saja yang masuk 4111233).
+        jenis = str(r[col_jenis]).strip() if pd.notna(r[col_jenis]) else ""
         keterangan = (
             str(r[col_keterangan]).strip()
             if col_keterangan and pd.notna(r[col_keterangan]) else ""
         )
-        # Baris yang Jenis/Keterangan-nya menyebut Infak Kelas (termasuk
-        # Dana Lain-lain berisi subsidi Infak Kelas) diseragamkan menjadi
-        # Infak Kelas agar masuk akun 4111233 dan cash-nya tergabung benar.
-        jenis = "Infak Kelas" if is_infak_kelas(jenis_asli, keterangan) else jenis_asli
+        no_akun, nama_akun = resolve_akun_pendapatan(
+            jenis, keterangan, dept, str(r[col_dari]) if pd.notna(r[col_dari]) else ""
+        )
         nis, nama = parse_dari(r[col_dari])
         akun_bank = str(r[col_akunbank]).strip() if pd.notna(r[col_akunbank]) else ""
         tgl_transfer = str(r[col_tgltransfer]).strip() if col_tgltransfer and pd.notna(r[col_tgltransfer]) else ""
@@ -310,6 +378,9 @@ def render_pendapatan_menu():
             "NIS": nis,
             "AkunBank": akun_bank,
             "TglTransfer": tgl_transfer,
+            "Keterangan": keterangan,
+            "NoAkun": no_akun,
+            "NamaAkun": nama_akun,
         })
 
     if not records:
@@ -318,24 +389,26 @@ def render_pendapatan_menu():
 
     trans_df = pd.DataFrame(records)
 
-    # Cash: total per (tanggal, jenis) — sama seperti pola cash di menu lain.
+    # Cash: total per (tanggal, jenis, akun) agar Dana Lain-lain dengan
+    # akun berbeda pada tanggal yang sama tidak tercampur.
     # Transfer: apa adanya per baris.
     cash_df = trans_df[trans_df["Metode"] == "cash"]
     transfer_df = trans_df[trans_df["Metode"] == "transfer"]
 
-    cash_grouped = cash_df.groupby(["Tanggal", "Jenis"], as_index=False).agg(
-        Nominal=("Nominal", "sum"), TglRaw=("TglRaw", "first")
-    )
+    cash_grouped = cash_df.groupby(
+        ["Tanggal", "Jenis", "NoAkun", "NamaAkun"], as_index=False, dropna=False
+    ).agg(Nominal=("Nominal", "sum"), TglRaw=("TglRaw", "first"))
     cash_grouped["Metode"] = "cash"
     cash_grouped["Nama"] = ""
     cash_grouped["NIS"] = ""
     cash_grouped["AkunBank"] = ""
     cash_grouped["TglTransfer"] = ""
+    cash_grouped["Keterangan"] = ""
 
     final_lines = pd.concat(
         [
             cash_grouped,
-            transfer_df[["Tanggal", "Jenis", "Nominal", "Metode", "Nama", "NIS", "AkunBank", "TglTransfer", "TglRaw"]],
+            transfer_df[["Tanggal", "Jenis", "Nominal", "Metode", "Nama", "NIS", "AkunBank", "TglTransfer", "TglRaw", "Keterangan", "NoAkun", "NamaAkun"]],
         ],
         ignore_index=True,
     )
@@ -354,7 +427,8 @@ def render_pendapatan_menu():
         for line_no, (_, r) in enumerate(sub.iterrows(), start=1):
             metode_label = r["Metode"].upper()
             kas_bank = get_kas_bank(r["Metode"], r["AkunBank"], dept)
-            no_akun = JENIS_ACCOUNT_MAP.get(jenis, {}).get(dept)
+            no_akun = r["NoAkun"] if pd.notna(r["NoAkun"]) else None
+            nama_akun = r["NamaAkun"] if pd.notna(r["NamaAkun"]) else None
 
             no_penerimaan = f"ISMA-{metode_label}-{jenis}-{dept}-{mmYY}.{dd}.{line_no}"
 
@@ -379,7 +453,7 @@ def render_pendapatan_menu():
             account_row = [None] * N_COLS
             account_row[0] = "ACCOUNT"
             account_row[1] = no_akun
-            account_row[2] = get_nama_akun(jenis, dept) if no_akun else None
+            account_row[2] = nama_akun if no_akun else None
             account_row[3] = r["Nominal"]
             account_row[4] = dept
             account_row[6] = catatan_akun
@@ -395,7 +469,8 @@ def render_pendapatan_menu():
                 unmatched_akun_rows.append({
                     "No Penerimaan": no_penerimaan,
                     "Jenis": jenis,
-                    "Catatan": "Kombinasi Jenis+Departemen tidak ditemukan di tabel No Akun Pendapatan",
+                    "Keterangan": r["Keterangan"],
+                    "Catatan": "Kombinasi Jenis+Keterangan+Departemen belum ada aturan akunnya",
                 })
 
     if unmatched_kasbank_rows:
